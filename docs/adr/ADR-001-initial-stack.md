@@ -20,7 +20,7 @@ The portfolio plan calls for a small-team project and task application with an A
 | Web tooling runtime | Node.js `24.14.1`, LTS |
 | Browser authentication | ASP.NET Core Identity session cookie, with the API and compiled UI served from one origin |
 
-The API serves the compiled React files in production. During development, Vite proxies UI requests to the API. The first version uses secure, HTTP-only, same-site cookies, antiforgery validation for state-changing requests, and server-side authorization by project. No custom authentication cryptography is permitted.
+The API serves the compiled React files in production. During development, Vite proxies UI requests to the API. Authentication uses HTTP-only, same-site cookies and antiforgery validation for state-changing requests, with server-side authorization by project. Development cookies follow the local request's security scheme so HTTP localhost works; non-Development environments use `__Host-` cookie names and always require `Secure`. No custom authentication cryptography is permitted.
 
 If the UI and API later use different origins, or SSO becomes a requirement, revisit the authentication decision before implementation. The built-in Identity bearer tokens are platform tokens, not a general-purpose identity server, and are not selected for browser storage.
 
