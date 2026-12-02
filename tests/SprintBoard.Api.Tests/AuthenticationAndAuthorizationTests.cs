@@ -11,6 +11,22 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
     : IClassFixture<SprintBoardApiFactory>
 {
     [Fact]
+    public async Task AntiforgeryTokenCanBeIssuedOverHttpInDevelopment()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateApiClient();
+        using var response = await client.GetAsync("/api/auth/antiforgery", cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.False(string.IsNullOrWhiteSpace(json.RootElement.GetProperty("requestToken").GetString()));
+
+        var cookies = string.Join("; ", response.Headers.GetValues("Set-Cookie"));
+        Assert.Contains("SprintBoard.Antiforgery=", cookies);
+        Assert.DoesNotContain("; secure", cookies.ToLowerInvariant());
+    }
+
+    [Fact]
     public async Task RegistrationRequiresAnAntiforgeryToken()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

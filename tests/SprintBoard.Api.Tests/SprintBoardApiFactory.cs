@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SprintBoard.Api.Data;
@@ -27,7 +28,12 @@ public sealed class SprintBoardApiFactory : WebApplicationFactory<global::Progra
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment("Development");
+        builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DemoSeed:Enabled"] = "false"
+            }));
 
         builder.ConfigureServices(services =>
         {
@@ -43,7 +49,7 @@ public sealed class SprintBoardApiFactory : WebApplicationFactory<global::Progra
     {
         var client = CreateClient(new WebApplicationFactoryClientOptions
         {
-            BaseAddress = new Uri("https://localhost"),
+            BaseAddress = new Uri("http://localhost"),
             HandleCookies = true
         });
 
