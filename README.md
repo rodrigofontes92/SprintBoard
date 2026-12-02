@@ -58,6 +58,8 @@ dotnet run --project .\SprintBoard.Api\SprintBoard.Api.csproj --launch-profile h
 
 The API listens on `http://localhost:5079`. Its OpenAPI document is available at `/openapi/v1.json` in Development.
 
+Development over local HTTP uses host cookies without the `__Host-` prefix and only sets the `Secure` attribute for HTTPS requests. Outside Development, both authentication and antiforgery cookies use the `__Host-` prefix and always require HTTPS.
+
 ### Project task API
 
 Tasks are accessed through their parent project. All routes require an authenticated session, and `POST`, `PUT`, and `DELETE` requests require the antiforgery token in `X-CSRF-TOKEN`.

@@ -33,12 +33,16 @@ builder.Services
     .AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
 
+var isDevelopment = builder.Environment.IsDevelopment();
+var cookieNamePrefix = isDevelopment ? "SprintBoard" : "__Host-SprintBoard";
+var cookieSecurePolicy = isDevelopment ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
-    options.Cookie.Name = "__Host-SprintBoard.Session";
+    options.Cookie.Name = $"{cookieNamePrefix}.Session";
     options.Cookie.HttpOnly = true;
     options.Cookie.Path = "/";
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SecurePolicy = cookieSecurePolicy;
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.SlidingExpiration = true;
     options.Events.OnRedirectToLogin = context =>
@@ -57,10 +61,10 @@ builder.Services.AddAuthorization();
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
-    options.Cookie.Name = "__Host-SprintBoard.Antiforgery";
+    options.Cookie.Name = $"{cookieNamePrefix}.Antiforgery";
     options.Cookie.HttpOnly = true;
     options.Cookie.Path = "/";
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SecurePolicy = cookieSecurePolicy;
     options.Cookie.SameSite = SameSiteMode.Strict;
 });
 
