@@ -22,7 +22,7 @@ In production, ASP.NET Core serves the compiled React files and the API from one
 
 ### Identity and browser security
 
-ASP.NET Core Identity stores users in PostgreSQL. A successful sign-in issues an HTTP-only, secure, same-site application cookie. The API returns JSON 401/403 responses instead of redirecting browser API calls to an HTML login page.
+ASP.NET Core Identity stores users in PostgreSQL. A successful sign-in issues an HTTP-only, same-site application cookie. In Development, cookie security follows the request so the local HTTP Vite proxy works, using names without the `__Host-` prefix. Outside Development, the API uses `__Host-` cookie names and always requires `Secure`. The API returns JSON 401/403 responses instead of redirecting browser API calls to an HTML login page.
 
 The API issues antiforgery tokens and requires the request token header on state-changing endpoints. Authentication cryptography is delegated to ASP.NET Core Identity and ASP.NET Core Data Protection. Production deployment must configure HTTPS, persistent Data Protection keys, email confirmation, and account recovery before public user registration is enabled.
 
