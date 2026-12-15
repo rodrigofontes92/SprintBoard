@@ -52,7 +52,6 @@ const apiRequest = async <T,>(path: string, token: string, init: RequestInit = {
 }
 
 const statusLabel = (status: TaskStatus) => ({ todo: 'To do', inProgress: 'In progress', done: 'Done' })[status]
-const priorityLabel = (priority: TaskPriority) => priority[0].toUpperCase() + priority.slice(1)
 const formatDate = (value: string) => new Date(value).toLocaleDateString('en-GB')
 const compareTasks = (left: ProjectTask, right: ProjectTask) =>
   (left.dueDate ?? '9999-12-31').localeCompare(right.dueDate ?? '9999-12-31') || left.title.localeCompare(right.title)
@@ -73,6 +72,9 @@ export default function App() {
   const [loadingProjects, setLoadingProjects] = useState(false)
   const [loadingTasks, setLoadingTasks] = useState(false)
   const [taskReloadKey, setTaskReloadKey] = useState(0)
+  const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all')
+  const [priorityFilter, setPriorityFilter] = useState<TaskPriority | 'all'>('all')
+  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
   const [projectFormMode, setProjectFormMode] = useState<ProjectFormMode | null>(null)
   const [projectDraft, setProjectDraft] = useState(emptyProjectDraft)
@@ -290,6 +292,40 @@ export default function App() {
     }
   }
 
+  const updateTaskField = async (task: ProjectTask, changes: Partial<Pick<ProjectTask, 'status' | 'priority'>>) => {
+    if (!selectedProject || updatingTaskId) return
+    const nextStatus = changes.status ?? task.status
+    if (!allowedNextStatuses(task.status).includes(nextStatus)) {
+      showError(new Error('That status change is not allowed.'), 'The task could not be updated.')
+      return
+    }
+
+    setUpdatingTaskId(task.id)
+    setMessage('')
+    try {
+      const savedTask = await apiRequest<ProjectTask>(`/api/projects/${selectedProject.id}/tasks/${task.id}`, antiforgeryToken, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: task.title,
+          description: task.description,
+          status: nextStatus,
+          priority: changes.priority ?? task.priority,
+          dueDate: task.dueDate,
+        }),
+      })
+      setTasks(current => current.map(currentTask => currentTask.id === savedTask.id ? savedTask : currentTask).sort(compareTasks))
+      showSuccess('Task updated.')
+    } catch (error) {
+      showError(error, 'The task could not be updated.')
+    } finally {
+      setUpdatingTaskId(null)
+    }
+  }
+
+  const visibleTasks = tasks.filter(task =>
+    (statusFilter === 'all' || task.status === statusFilter) &&
+    (priorityFilter === 'all' || task.priority === priorityFilter))
+
   const signOut = async () => {
     setMessage('')
     setWorking(true)
@@ -372,7 +408,7 @@ export default function App() {
                 <div className="project-list">
                   {projects.map(project => (
                     <div className={project.id === selectedProjectId ? 'project-row selected' : 'project-row'} key={project.id}>
-                      <button className="project-select" onClick={() => { setSelectedProjectId(project.id); cancelTaskForm() }} aria-pressed={project.id === selectedProjectId}>
+                      <button className="project-select" onClick={() => { setSelectedProjectId(project.id); setStatusFilter('all'); setPriorityFilter('all'); cancelTaskForm() }} aria-pressed={project.id === selectedProjectId}>
                         <span className="project-card-icon">{project.name.slice(0, 1).toUpperCase()}</span>
                         <span className="project-summary"><strong>{project.name}</strong><span>{project.description || 'No description yet.'}</span></span>
                         <time dateTime={project.updatedAt}>Updated {formatDate(project.updatedAt)}</time>
@@ -426,16 +462,63 @@ export default function App() {
                   ) : tasks.length === 0 ? (
                     <div className="empty-state"><span className="empty-icon">✓</span><h3>No tasks yet</h3><p>Add the next action for this project. You can edit it later.</p><button className="button button-quiet" onClick={startCreateTask}>Create the first task</button></div>
                   ) : (
-                    <div className="task-list">
-                      {tasks.map(task => (
-                        <article className="task-card" key={task.id}>
-                          <div className="task-card-top"><div><span className={`status-pill status-${task.status}`}>{statusLabel(task.status)}</span><span className={`priority-label priority-${task.priority}`}>{priorityLabel(task.priority)} priority</span></div><button className="button button-quiet button-small" onClick={() => startEditTask(task)}>Edit</button></div>
-                          <h3>{task.title}</h3>
-                          {task.description && <p className="task-description">{task.description}</p>}
-                          <div className="task-card-meta"><span>Updated {formatDate(task.updatedAt)}</span>{task.dueDate && <span>Due {formatDate(task.dueDate + 'T00:00:00')}</span>}</div>
-                        </article>
-                      ))}
-                    </div>
+                    <>
+                      <div className="board-toolbar" aria-label="Task filters">
+                        <label>Status filter
+                          <select value={statusFilter} onChange={event => setStatusFilter(event.target.value as TaskStatus | 'all')}>
+                            <option value="all">All statuses</option>
+                            <option value="todo">To do</option>
+                            <option value="inProgress">In progress</option>
+                            <option value="done">Done</option>
+                          </select>
+                        </label>
+                        <label>Priority filter
+                          <select value={priorityFilter} onChange={event => setPriorityFilter(event.target.value as TaskPriority | 'all')}>
+                            <option value="all">All priorities</option>
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                          </select>
+                        </label>
+                        <span className="board-result-count" aria-live="polite">{visibleTasks.length} of {tasks.length} tasks</span>
+                      </div>
+                      {visibleTasks.length === 0 ? (
+                        <div className="empty-state board-empty"><h3>No tasks match these filters</h3><p>Change or clear the status and priority filters to see more tasks.</p></div>
+                      ) : (
+                        <div className="kanban-board" aria-label="Tasks by status">
+                          {(['todo', 'inProgress', 'done'] as const).map(status => {
+                            const columnTasks = visibleTasks.filter(task => task.status === status)
+                            return (
+                              <section className="kanban-column" key={status} aria-labelledby={`column-${status}`}>
+                                <div className="kanban-column-heading"><h3 id={`column-${status}`}>{statusLabel(status)}</h3><span className="count-pill">{columnTasks.length}</span></div>
+                                <div className="kanban-column-content">
+                                  {columnTasks.length === 0 ? <p className="column-empty">No tasks in this state.</p> : columnTasks.map(task => (
+                                    <article className="task-card" key={task.id}>
+                                      <div className="task-card-top"><span className={`status-pill status-${task.status}`}>{statusLabel(task.status)}</span><button className="button button-quiet button-small" onClick={() => startEditTask(task)}>Edit</button></div>
+                                      <h4>{task.title}</h4>
+                                      {task.description && <p className="task-description">{task.description}</p>}
+                                      <div className="task-card-controls">
+                                        <label>Status
+                                          <select aria-label={`Status for ${task.title}`} value={task.status} disabled={updatingTaskId !== null} onChange={event => void updateTaskField(task, { status: event.target.value as TaskStatus })}>
+                                            {allowedNextStatuses(task.status).map(nextStatus => <option value={nextStatus} key={nextStatus}>{statusLabel(nextStatus)}</option>)}
+                                          </select>
+                                        </label>
+                                        <label>Priority
+                                          <select aria-label={`Priority for ${task.title}`} value={task.priority} disabled={updatingTaskId !== null} onChange={event => void updateTaskField(task, { priority: event.target.value as TaskPriority })}>
+                                            <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+                                          </select>
+                                        </label>
+                                      </div>
+                                      <div className="task-card-meta"><span>Updated {formatDate(task.updatedAt)}</span>{task.dueDate && <span>Due {formatDate(task.dueDate + 'T00:00:00')}</span>}</div>
+                                    </article>
+                                  ))}
+                                </div>
+                              </section>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
 
