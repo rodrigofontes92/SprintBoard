@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using SprintBoard.Api.Errors;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SprintBoard.Api.Data;
@@ -47,17 +48,29 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
     options.Events.OnRedirectToLogin = context =>
     {
-        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        return Task.CompletedTask;
+        return ApiProblemResponseWriter.WriteAsync(
+            context.HttpContext,
+            StatusCodes.Status401Unauthorized,
+            "Authentication required",
+            "Sign in to access this resource.");
     };
     options.Events.OnRedirectToAccessDenied = context =>
     {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        return Task.CompletedTask;
+        return ApiProblemResponseWriter.WriteAsync(
+            context.HttpContext,
+            StatusCodes.Status403Forbidden,
+            "Access denied",
+            "You do not have permission to access this resource.");
     };
 });
 
 builder.Services.AddAuthorization();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+        context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+});
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
@@ -78,6 +91,9 @@ builder.Services
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {

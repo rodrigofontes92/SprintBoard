@@ -74,6 +74,8 @@ Tasks are accessed through their parent project. All routes require an authentic
 
 Task statuses are returned as strings: `todo`, `inProgress`, or `done`. Tasks start as `todo`; allowed transitions are `todo` to `inProgress`, `inProgress` to `todo` or `done`, and `done` back to `inProgress`. Priorities are `low`, `medium`, and `high`. Task access is always checked against the owning project.
 
+API errors use `application/problem+json`. Validation responses include an `errors` object; authentication, authorization, missing resources, conflicts, and invalid status transitions include a safe title and detail. An unexpected server error returns a generic message and a trace ID; diagnostic details are written to server logs and are not sent to clients. A missing or inaccessible project/task uses the same response so the API does not reveal another user's resources.
+
 The repository includes the initial migration, the project update migration, and the project task migration. Apply them with `dotnet ef database update`; do not create another `InitialCreate` migration.
 
 ### Optional development demo data
@@ -127,5 +129,6 @@ GitHub Actions runs the frontend check and build, the .NET Release build, and th
 
 - Users can register, sign in, sign out, and inspect their session.
 - Each authenticated user can create, list, read, edit, and delete only their own projects.
+- Users can manage project tasks on a Kanban board with status and priority filters.
 - State-changing browser requests use an antiforgery token.
-- Project sharing, Kanban workflows, email confirmation, hosting, and production account recovery are later project work.
+- Project sharing, email confirmation, hosting, and production account recovery are later project work. The board uses explicit status controls; drag-and-drop and pagination are outside the current scope.
