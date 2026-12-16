@@ -42,7 +42,12 @@ public sealed class ProjectsController(
                 item.Id, item.Name, item.Description, item.CreatedAt, item.UpdatedAt))
             .SingleOrDefaultAsync(cancellationToken);
 
-        return project is null ? NotFound() : Ok(project);
+        return project is null
+            ? Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Project not found",
+                detail: "The project was not found or is not accessible.")
+            : Ok(project);
     }
 
     [HttpPost]
@@ -57,7 +62,7 @@ public sealed class ProjectsController(
             project => project.OwnerId == ownerId && project.Name == name,
             cancellationToken))
         {
-            return Conflict(new { error = "A project with this name already exists in your account." });
+            return DuplicateProjectNameProblem();
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -80,7 +85,7 @@ public sealed class ProjectsController(
             SqlState: PostgresErrorCodes.UniqueViolation
         })
         {
-            return Conflict(new { error = "A project with this name already exists in your account." });
+            return DuplicateProjectNameProblem();
         }
 
         var response = ToResponse(project);
@@ -100,7 +105,10 @@ public sealed class ProjectsController(
 
         if (project is null)
         {
-            return NotFound();
+            return Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Project not found",
+                detail: "The project was not found or is not accessible.");
         }
 
         var name = request.Name.Trim();
@@ -108,7 +116,7 @@ public sealed class ProjectsController(
             item => item.OwnerId == ownerId && item.Id != id && item.Name == name,
             cancellationToken))
         {
-            return Conflict(new { error = "A project with this name already exists in your account." });
+            return DuplicateProjectNameProblem();
         }
 
         project.Name = name;
@@ -125,7 +133,7 @@ public sealed class ProjectsController(
             SqlState: PostgresErrorCodes.UniqueViolation
         })
         {
-            return Conflict(new { error = "A project with this name already exists in your account." });
+            return DuplicateProjectNameProblem();
         }
 
         return Ok(ToResponse(project));
@@ -141,7 +149,10 @@ public sealed class ProjectsController(
 
         if (project is null)
         {
-            return NotFound();
+            return Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Project not found",
+                detail: "The project was not found or is not accessible.");
         }
 
         dbContext.Projects.Remove(project);
@@ -150,6 +161,11 @@ public sealed class ProjectsController(
     }
 
     private Guid GetOwnerId() => Guid.Parse(userManager.GetUserId(User)!);
+
+    private ObjectResult DuplicateProjectNameProblem() => Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Project name already exists",
+        detail: "A project with this name already exists in your account.");
 
     private static ProjectResponse ToResponse(WorkspaceProject project) =>
         new(project.Id, project.Name, project.Description, project.CreatedAt, project.UpdatedAt);

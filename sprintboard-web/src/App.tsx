@@ -208,9 +208,13 @@ export default function App() {
 
   const submitProject = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!projectDraft.name.trim()) {
+      showError(new Error('Project name cannot be blank.'), 'The project could not be saved.')
+      return
+    }
     setMessage('')
     setWorking(true)
-    const payload = { name: projectDraft.name, description: projectDraft.description }
+    const payload = { name: projectDraft.name.trim(), description: projectDraft.description }
 
     try {
       if (projectFormMode === 'edit' && selectedProject) {
@@ -265,10 +269,14 @@ export default function App() {
   const submitTask = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!selectedProject) return
+    if (!taskDraft.title.trim()) {
+      showError(new Error('Task title cannot be blank.'), 'The task could not be saved.')
+      return
+    }
     setMessage('')
     setWorking(true)
     const payload = {
-      title: taskDraft.title,
+      title: taskDraft.title.trim(),
       description: taskDraft.description,
       priority: taskDraft.priority,
       dueDate: taskDraft.dueDate || null,
