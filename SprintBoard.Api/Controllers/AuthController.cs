@@ -55,12 +55,18 @@ public sealed class AuthController(
 
         if (!result.Succeeded)
         {
-            return Unauthorized(new { error = "The email or password is incorrect." });
+            return Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Invalid credentials",
+                detail: "The email or password is incorrect.");
         }
 
         var user = await userManager.FindByEmailAsync(request.Email.Trim());
         return user is null
-            ? Unauthorized(new { error = "The email or password is incorrect." })
+            ? Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Invalid credentials",
+                detail: "The email or password is incorrect.")
             : Ok(new UserResponse(user.Id, user.Email!));
     }
 
@@ -78,7 +84,12 @@ public sealed class AuthController(
     public async Task<IActionResult> GetCurrentUser()
     {
         var user = await userManager.GetUserAsync(User);
-        return user is null ? Unauthorized() : Ok(new UserResponse(user.Id, user.Email!));
+        return user is null
+            ? Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Authentication required",
+                detail: "Sign in to access this resource.")
+            : Ok(new UserResponse(user.Id, user.Email!));
     }
 }
 
