@@ -27,7 +27,7 @@ public sealed class ProjectTasksController(
 
         if (!ownsProject)
         {
-            return NotFound();
+            return ProjectOrTaskNotFoundProblem();
         }
 
         var tasks = await dbContext.ProjectTasks
@@ -72,7 +72,7 @@ public sealed class ProjectTasksController(
                 item.UpdatedAt))
             .SingleOrDefaultAsync(cancellationToken);
 
-        return task is null ? NotFound() : Ok(task);
+        return task is null ? ProjectOrTaskNotFoundProblem() : Ok(task);
     }
 
     [HttpPost]
@@ -89,7 +89,7 @@ public sealed class ProjectTasksController(
 
         if (!ownsProject)
         {
-            return NotFound();
+            return ProjectOrTaskNotFoundProblem();
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -126,16 +126,16 @@ public sealed class ProjectTasksController(
 
         if (task is null)
         {
-            return NotFound();
+            return ProjectOrTaskNotFoundProblem();
         }
 
         var nextStatus = request.Status!.Value;
         if (!task.TryTransitionTo(nextStatus))
         {
-            return BadRequest(new
-            {
-                error = $"The task cannot transition from '{task.Status}' to '{nextStatus}'."
-            });
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Invalid task status transition",
+                detail: "The task cannot move to the requested status from its current status.");
         }
 
         task.Title = request.Title.Trim();
@@ -163,7 +163,7 @@ public sealed class ProjectTasksController(
 
         if (task is null)
         {
-            return NotFound();
+            return ProjectOrTaskNotFoundProblem();
         }
 
         dbContext.ProjectTasks.Remove(task);
@@ -172,6 +172,11 @@ public sealed class ProjectTasksController(
     }
 
     private Guid GetOwnerId() => Guid.Parse(userManager.GetUserId(User)!);
+
+    private ObjectResult ProjectOrTaskNotFoundProblem() => Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Project or task not found",
+        detail: "The project or task was not found or is not accessible.");
 
     private static string? NormalizeDescription(string? description) =>
         string.IsNullOrWhiteSpace(description) ? null : description.Trim();

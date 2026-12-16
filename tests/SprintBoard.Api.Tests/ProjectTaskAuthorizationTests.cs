@@ -128,6 +128,7 @@ public sealed class ProjectTaskAuthorizationTests(SprintBoardApiFactory factory)
             new { title = "Invalid priority", description = "", priority = "critical", dueDate = (string?)null },
             cancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, invalidPriorityResponse.StatusCode);
+        Assert.Equal("application/problem+json", invalidPriorityResponse.Content.Headers.ContentType?.MediaType);
 
         var blankTitleToken = await GetAntiforgeryToken(client, cancellationToken);
         using var blankTitleResponse = await SendWithToken(
@@ -138,6 +139,10 @@ public sealed class ProjectTaskAuthorizationTests(SprintBoardApiFactory factory)
             new { title = "   ", description = "", priority = "low", dueDate = (string?)null },
             cancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, blankTitleResponse.StatusCode);
+        using var blankTitleProblem = JsonDocument.Parse(
+            await blankTitleResponse.Content.ReadAsStringAsync(cancellationToken));
+        Assert.True(blankTitleProblem.RootElement.TryGetProperty("errors", out var titleErrors));
+        Assert.True(titleErrors.TryGetProperty("Title", out _));
 
         var createToken = await GetAntiforgeryToken(client, cancellationToken);
         using var createResponse = await SendWithToken(
@@ -158,6 +163,10 @@ public sealed class ProjectTaskAuthorizationTests(SprintBoardApiFactory factory)
             "done",
             cancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, invalidTransitionResponse.StatusCode);
+        Assert.Equal("application/problem+json", invalidTransitionResponse.Content.Headers.ContentType?.MediaType);
+        using var transitionProblem = JsonDocument.Parse(
+            await invalidTransitionResponse.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal("Invalid task status transition", transitionProblem.RootElement.GetProperty("title").GetString());
 
         using var startResponse = await UpdateStatus(client, projectId, taskId, "inProgress", cancellationToken);
         Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
@@ -196,6 +205,7 @@ public sealed class ProjectTaskAuthorizationTests(SprintBoardApiFactory factory)
             $"/api/projects/{ownerProjectId}/tasks",
             cancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, listResponse.StatusCode);
+        Assert.Equal("application/problem+json", listResponse.Content.Headers.ContentType?.MediaType);
 
         using var readResponse = await otherClient.GetAsync(
             $"/api/projects/{ownerProjectId}/tasks/{ownerTaskId}",
@@ -236,6 +246,49 @@ public sealed class ProjectTaskAuthorizationTests(SprintBoardApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, ownerReadResponse.StatusCode);
         using var ownerJson = JsonDocument.Parse(await ownerReadResponse.Content.ReadAsStringAsync(cancellationToken));
         Assert.Equal("Test task", ownerJson.RootElement.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task UnknownAndInaccessibleProjectsReturnTheSameTaskCreationProblem()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateApiClient();
+        await Register(client, cancellationToken);
+        var unknownProjectId = Guid.NewGuid();
+
+        using var otherClient = factory.CreateApiClient();
+        await Register(otherClient, cancellationToken);
+        var inaccessibleProjectId = await CreateProject(otherClient, cancellationToken);
+        var token = await GetAntiforgeryToken(client, cancellationToken);
+
+        using var unknownResponse = await SendWithToken(
+            client,
+            HttpMethod.Post,
+            $"/api/projects/{unknownProjectId}/tasks",
+            token,
+            new { title = "Orphan task", description = "", priority = "medium", dueDate = (string?)null },
+            cancellationToken);
+
+        using var inaccessibleResponse = await SendWithToken(
+            client,
+            HttpMethod.Post,
+            $"/api/projects/{inaccessibleProjectId}/tasks",
+            token,
+            new { title = "Orphan task", description = "", priority = "medium", dueDate = (string?)null },
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, unknownResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, inaccessibleResponse.StatusCode);
+        Assert.Equal("application/problem+json", unknownResponse.Content.Headers.ContentType?.MediaType);
+        var unknownBody = await unknownResponse.Content.ReadAsStringAsync(cancellationToken);
+        var inaccessibleBody = await inaccessibleResponse.Content.ReadAsStringAsync(cancellationToken);
+        using var unknownProblem = JsonDocument.Parse(unknownBody);
+        using var inaccessibleProblem = JsonDocument.Parse(inaccessibleBody);
+        Assert.Equal("Project or task not found", unknownProblem.RootElement.GetProperty("title").GetString());
+        Assert.Equal(unknownProblem.RootElement.GetProperty("title").GetString(), inaccessibleProblem.RootElement.GetProperty("title").GetString());
+        Assert.Equal(unknownProblem.RootElement.GetProperty("detail").GetString(), inaccessibleProblem.RootElement.GetProperty("detail").GetString());
+        Assert.DoesNotContain(unknownProjectId.ToString(), unknownBody);
+        Assert.DoesNotContain(inaccessibleProjectId.ToString(), inaccessibleBody);
     }
 
     private static async Task Register(HttpClient client, CancellationToken cancellationToken)

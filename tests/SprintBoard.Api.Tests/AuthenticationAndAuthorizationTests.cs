@@ -11,6 +11,42 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
     : IClassFixture<SprintBoardApiFactory>
 {
     [Fact]
+    public async Task ProtectedApiEndpointReturnsProblemDetailsForAnonymousRequests()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateApiClient();
+        using var response = await client.GetAsync("/api/projects", cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal("Authentication required", json.RootElement.GetProperty("title").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(json.RootElement.GetProperty("traceId").GetString()));
+    }
+
+    [Fact]
+    public async Task InvalidCredentialsReturnAGenericProblemDetailsResponse()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateApiClient();
+        var token = await GetAntiforgeryToken(client, cancellationToken);
+        using var response = await SendWithToken(
+            client,
+            HttpMethod.Post,
+            "/api/auth/login",
+            token,
+            new { email = "missing-user@example.test", password = "Strong-Password-123!" },
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        using var problem = JsonDocument.Parse(body);
+        Assert.Equal("Invalid credentials", problem.RootElement.GetProperty("title").GetString());
+        Assert.DoesNotContain("missing-user@example.test", body);
+    }
+
+    [Fact]
     public async Task AntiforgeryTokenCanBeIssuedOverHttpInDevelopment()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -37,6 +73,9 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
             cancellationToken: cancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal((int)HttpStatusCode.BadRequest, problem.RootElement.GetProperty("status").GetInt32());
     }
 
     [Fact]
@@ -226,6 +265,32 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
             new { name = "Same name", description = (string?)null },
             cancellationToken);
         Assert.Equal(HttpStatusCode.Conflict, secondResponse.StatusCode);
+        Assert.Equal("application/problem+json", secondResponse.Content.Headers.ContentType?.MediaType);
+        using var problem = JsonDocument.Parse(await secondResponse.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal("Project name already exists", problem.RootElement.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task ProjectNamesContainingOnlyWhitespaceReturnValidationProblemDetails()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateApiClient();
+        await Register(client, "blank-project-name@example.test", cancellationToken);
+
+        var token = await GetAntiforgeryToken(client, cancellationToken);
+        using var response = await SendWithToken(
+            client,
+            HttpMethod.Post,
+            "/api/projects",
+            token,
+            new { name = "   ", description = "" },
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.True(problem.RootElement.TryGetProperty("errors", out var errors));
+        Assert.True(errors.TryGetProperty("Name", out _));
     }
 
     [Fact]
