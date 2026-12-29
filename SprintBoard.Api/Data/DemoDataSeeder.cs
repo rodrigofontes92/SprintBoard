@@ -79,5 +79,49 @@ public static class DemoDataSeeder
 
         dbContext.Projects.AddRange(samples.Where(sample => !existingNames.Contains(sample.Name)));
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        var demoProject = await dbContext.Projects.SingleAsync(
+            project => project.OwnerId == user.Id && project.Name == "SprintBoard demo", cancellationToken);
+        var existingTitles = await dbContext.ProjectTasks
+            .Where(task => task.ProjectId == demoProject.Id)
+            .Select(task => task.Title)
+            .ToListAsync(cancellationToken);
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var tasks = new[]
+        {
+            CreateSampleTask(demoProject.Id, "Prepare the demo", "Review the walkthrough.",
+                ProjectTaskStatus.Todo, TaskPriority.Medium, today.AddDays(3), now),
+            CreateSampleTask(demoProject.Id, "Review the Kanban board", "Check the status and priority filters.",
+                ProjectTaskStatus.InProgress, TaskPriority.High, today.AddDays(2), now),
+            CreateSampleTask(demoProject.Id, "Create the workspace", "The sample workspace is ready.",
+                ProjectTaskStatus.Done, TaskPriority.Low, null, now)
+        };
+        dbContext.ProjectTasks.AddRange(tasks.Where(task => !existingTitles.Contains(task.Title)));
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static ProjectTask CreateSampleTask(
+        Guid projectId, string title, string description, ProjectTaskStatus status,
+        TaskPriority priority, DateOnly? dueDate, DateTimeOffset now)
+    {
+        var task = new ProjectTask
+        {
+            ProjectId = projectId,
+            Title = title,
+            Description = description,
+            Priority = priority,
+            DueDate = dueDate,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        if (status != ProjectTaskStatus.Todo)
+        {
+            task.TryTransitionTo(ProjectTaskStatus.InProgress);
+        }
+        if (status == ProjectTaskStatus.Done)
+        {
+            task.TryTransitionTo(ProjectTaskStatus.Done);
+        }
+        return task;
     }
 }

@@ -12,6 +12,12 @@ SprintBoard is a small project and task management application for small teams. 
 
 Architecture decisions are recorded in [`docs/adr`](docs/adr/).
 
+## Documentation and demo
+
+- [API guide](docs/api.md) covers routes, authentication, validation and a PowerShell walkthrough.
+- [Demo guide](docs/demo.md) includes setup, sample data, a short presentation walkthrough and deployment considerations.
+- The generated OpenAPI document is available at `/openapi/v1.json` in Development.
+
 ## Prerequisites
 
 - .NET 10 SDK
@@ -80,14 +86,14 @@ The repository includes the initial migration, the project update migration, and
 
 ### Optional development demo data
 
-Demo seeding is disabled by default and runs only in the Development environment. To create the fictional `demo@sprintboard.local` account and two sample projects, set a development-only password in user-secrets and enable the seed:
+Demo seeding is disabled by default and runs only in the Development environment. To create the fictional `demo@sprintboard.local` account, two sample projects and three tasks in the SprintBoard demo project, set a development-only password in user-secrets and enable the seed:
 
 ```powershell
 dotnet user-secrets set --project .\SprintBoard.Api\SprintBoard.Api.csproj "DemoSeed:Password" "<strong-local-demo-password>"
 dotnet user-secrets set --project .\SprintBoard.Api\SprintBoard.Api.csproj "DemoSeed:Enabled" "true"
 ```
 
-After applying migrations, start the API once. Seeding is idempotent: it creates the demo account and sample projects only when they do not already exist. Do not put the demo password in source control or use the demo account in a deployed environment.
+After applying migrations, start the API once. Seeding creates missing sample records by name and preserves existing records. It does not reset an existing account's password. Disable the seed after the demo to prevent deleted sample records from being recreated. Do not put the demo password in source control or use the demo account in a deployed environment. See the [demo guide](docs/demo.md) for the full walkthrough.
 
 ## Run the React application
 
