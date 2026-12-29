@@ -35,7 +35,7 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
             HttpMethod.Post,
             "/api/auth/login",
             token,
-            new { email = "missing-user@example.test", password = "Strong-Password-123!" },
+            new { email = "missing-user@example.test", password = TestCredentials.Password },
             cancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -69,7 +69,7 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
         using var client = factory.CreateApiClient();
         using var response = await client.PostAsJsonAsync(
             "/api/auth/register",
-            new { email = "missing-token@example.test", password = "Strong-Password-123!" },
+            new { email = "missing-token@example.test", password = TestCredentials.Password },
             cancellationToken: cancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -89,7 +89,7 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
             HttpMethod.Post,
             "/api/auth/register",
             ownerToken,
-            new { email = "owner@example.test", password = "Strong-Password-123!" },
+            new { email = "owner@example.test", password = TestCredentials.Password },
             cancellationToken);
         Assert.Equal(HttpStatusCode.Created, registrationResponse.StatusCode);
 
@@ -113,7 +113,7 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
             HttpMethod.Post,
             "/api/auth/register",
             otherUserToken,
-            new { email = "other-user@example.test", password = "Strong-Password-123!" },
+            new { email = "other-user@example.test", password = TestCredentials.Password },
             cancellationToken);
         Assert.Equal(HttpStatusCode.Created, otherRegistrationResponse.StatusCode);
 
@@ -299,7 +299,7 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = factory.CreateApiClient();
         var email = $"demo-{Guid.NewGuid():N}@example.test";
-        const string password = "Demo-Password-123!";
+        var password = TestCredentials.Password;
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -377,7 +377,7 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
             HttpMethod.Post,
             "/api/auth/register",
             token,
-            new { email, password = "Strong-Password-123!" },
+            new { email, password = TestCredentials.Password },
             cancellationToken);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }

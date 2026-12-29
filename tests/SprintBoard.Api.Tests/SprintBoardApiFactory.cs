@@ -13,7 +13,7 @@ namespace SprintBoard.Api.Tests;
 
 public sealed class SprintBoardApiFactory : WebApplicationFactory<global::Program>
 {
-    private const string TestConnectionString = "Host=localhost;Database=sprintboard_tests;Username=test;Password=test";
+    private const string TestConnectionString = "Host=localhost;Database=unused_test_database";
     private const string ConnectionStringEnvironmentVariable = "ConnectionStrings__DefaultConnection";
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
     private readonly object _databaseLock = new();

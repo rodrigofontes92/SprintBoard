@@ -1,6 +1,6 @@
 # SprintBoard
 
-SprintBoard is a small project and task management application for small teams. The first delivery establishes a same-origin ASP.NET Core API and React/TypeScript single-page application, with PostgreSQL persistence and cookie-based authentication.
+SprintBoard is a small project and task management application for small teams. The MVP combines a same-origin ASP.NET Core API and React/TypeScript single-page application with PostgreSQL persistence and cookie-based authentication.
 
 ## Stack
 
@@ -16,12 +16,14 @@ Architecture decisions are recorded in [`docs/adr`](docs/adr/).
 
 - [API guide](docs/api.md) covers routes, authentication, validation and a PowerShell walkthrough.
 - [Demo guide](docs/demo.md) includes setup, sample data, a short presentation walkthrough and deployment considerations.
+- [Release guide](docs/release.md) covers final verification, packaging and publication.
+- [Changelog](CHANGELOG.md) records the release scope.
 - The generated OpenAPI document is available at `/openapi/v1.json` in Development.
 
 ## Prerequisites
 
 - .NET 10 SDK
-- Node.js 24 LTS (recommended) or Node.js 22.12+ and its bundled npm
+- Node.js 24.14.1+ (recommended) or Node.js 22.12+ in the 22.x line and its bundled npm
 - PostgreSQL 18 running on the local machine
 - Git
 
@@ -30,27 +32,36 @@ Architecture decisions are recorded in [`docs/adr`](docs/adr/).
 Connect to the local PostgreSQL server as an administrator and run:
 
 ```sql
-CREATE ROLE sprintboard_app LOGIN;
-CREATE DATABASE sprintboard_dev OWNER sprintboard_app;
+CREATE ROLE app_user LOGIN;
+CREATE DATABASE app_database OWNER app_user;
 ```
 
-Then set a strong password for `sprintboard_app` in `psql`:
+Then set a strong password for `app_user` in `psql`:
 
 ```text
-\password sprintboard_app
+\password app_user
 ```
 
 The application role owns only the development database. Do not use it as a PostgreSQL administrator.
 
 ## Configure the connection string
 
-From the repository root, store the local connection string with .NET user secrets. Replace the password placeholder with the password set above:
+From the repository root, store the local connection string with .NET user secrets. Use the role, database and password created for your environment. The names below are examples:
 
 ```powershell
-dotnet user-secrets set --project .\SprintBoard.Api\SprintBoard.Api.csproj "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=sprintboard_dev;Username=sprintboard_app;Password=<your-local-password>"
+$secret = Read-Host "Database password" -AsSecureString
+$password = (New-Object System.Net.NetworkCredential("", $secret)).Password
+$connection = New-Object System.Data.Common.DbConnectionStringBuilder
+$connection["Host"] = "localhost"
+$connection["Port"] = 5432
+$connection["Database"] = "app_database"
+$connection["Username"] = "app_user"
+$connection["Password"] = $password
+dotnet user-secrets set --project .\SprintBoard.Api\SprintBoard.Api.csproj "ConnectionStrings:DefaultConnection" $connection.ConnectionString
+Remove-Variable secret, password, connection
 ```
 
-User secrets are stored outside this repository and must never be committed. Production credentials belong in the hosting provider's secret store.
+User secrets are stored outside this repository and must never be committed. The secrets tool receives the value as a local process argument. Production credentials belong in the hosting provider's secret store.
 
 ## Create the schema and run the API
 
@@ -89,7 +100,10 @@ The repository includes the initial migration, the project update migration, and
 Demo seeding is disabled by default and runs only in the Development environment. To create the fictional `demo@sprintboard.local` account, two sample projects and three tasks in the SprintBoard demo project, set a development-only password in user-secrets and enable the seed:
 
 ```powershell
-dotnet user-secrets set --project .\SprintBoard.Api\SprintBoard.Api.csproj "DemoSeed:Password" "<strong-local-demo-password>"
+$secret = Read-Host "Local demo password" -AsSecureString
+$password = (New-Object System.Net.NetworkCredential("", $secret)).Password
+dotnet user-secrets set --project .\SprintBoard.Api\SprintBoard.Api.csproj "DemoSeed:Password" $password
+Remove-Variable secret, password
 dotnet user-secrets set --project .\SprintBoard.Api\SprintBoard.Api.csproj "DemoSeed:Enabled" "true"
 ```
 
@@ -97,7 +111,7 @@ After applying migrations, start the API once. Seeding creates missing sample re
 
 ## Run the React application
 
-Open a second terminal and run:
+Open a second terminal at the repository root and run:
 
 ```powershell
 Set-Location .\sprintboard-web
@@ -130,6 +144,8 @@ dotnet test --project .\tests\SprintBoard.Api.Tests\SprintBoard.Api.Tests.csproj
 The API integration tests use a temporary SQLite database. Local development and deployment use PostgreSQL.
 
 GitHub Actions runs the frontend check and build, the .NET Release build, and the API tests on pushes and pull requests targeting `develop` or `main`. After the workflow reaches the default branch, it can also be started manually from the Actions tab.
+
+The workflow also runs `./scripts/check-public-content.ps1` with PowerShell to flag common private paths, credentials, private workspace links and non-example email addresses. Review the staged diff before publishing. The check is a safeguard and cannot detect every kind of private data.
 
 ## Current scope
 

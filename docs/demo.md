@@ -9,6 +9,7 @@ This local walkthrough demonstrates the authenticated project and task workflow.
 3. Configure the demo password and enable the seed. Enter a local password with at least 12 characters, uppercase, lowercase, a digit and a symbol.
 
 ```powershell
+# Run from the repository root.
 $demoSecret = Read-Host "Local demo password" -AsSecureString
 $demoPassword = (New-Object System.Net.NetworkCredential("", $demoSecret)).Password
 dotnet user-secrets set --project .\SprintBoard.Api\SprintBoard.Api.csproj "DemoSeed:Password" $demoPassword
@@ -21,9 +22,10 @@ dotnet run --project .\SprintBoard.Api\SprintBoard.Api.csproj --launch-profile h
 
 The password is passed to the local .NET secrets tool as a process argument. Use a disposable development-only password. The seed runs only in Development and creates `demo@sprintboard.local`, two projects and three tasks in the SprintBoard demo project. Existing records are preserved. Missing sample names are recreated on startup while seeding is enabled. Changing the configured password does not reset an existing account's password.
 
-4. Open a second PowerShell window and start the frontend.
+4. Open a second PowerShell window at the repository root and start the frontend.
 
 ```powershell
+Set-Location .\sprintboard-web
 npm ci
 npm run dev
 ```
@@ -43,6 +45,7 @@ npm run dev
 Press Ctrl+C in both terminals. Disable automatic seeding when finished.
 
 ```powershell
+# Run from the repository root.
 dotnet user-secrets set --project .\SprintBoard.Api\SprintBoard.Api.csproj "DemoSeed:Enabled" "false"
 dotnet user-secrets remove --project .\SprintBoard.Api\SprintBoard.Api.csproj "DemoSeed:Password"
 ```

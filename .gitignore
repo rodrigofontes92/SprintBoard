@@ -17,6 +17,18 @@
 .nuget/
 .npm-cache/
 artifacts/
+*.dump
+*.backup
+*.bak
+*.sql
+*.db
+*.db-*
+*.sqlite*
+*.pfx
+*.pem
+*.key
+.pgpass
+secrets*.json
 
 # IDE and operating system files
 .vs/

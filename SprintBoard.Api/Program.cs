@@ -109,6 +109,11 @@ else
     app.UseHttpsRedirection();
     app.UseDefaultFiles();
     app.UseStaticFiles();
+    app.MapFallback("/api/{**path}", context => ApiProblemResponseWriter.WriteAsync(
+        context,
+        StatusCodes.Status404NotFound,
+        "Endpoint not found",
+        "The requested API endpoint was not found."));
     app.MapFallbackToFile("index.html");
 }
 

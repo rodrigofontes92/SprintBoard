@@ -2,6 +2,7 @@
 
 - **Status:** Accepted baseline
 - **Decision date:** 2026-10-21
+- **Source decision:** Initial stack evaluation recorded during project planning.
 
 ## Context
 
@@ -43,9 +44,9 @@ Use supported patches within the selected compatible lines, commit exact package
 3. Cookie authentication requires CSRF protection and depends on same-origin deployment: test authenticated requests and project authorization.
 4. React 19.3 and TypeScript 6 are recent releases: use stable releases, a committed lockfile, and no experimental APIs. The DEV-16 lockfile pins TypeScript `6.0.3`, the latest available patch in the approved 6.0 line on 2026-10-23.
 
-## Baseline commands
+## Historical baseline commands
 
-Run these commands from the root of the **new SprintBoard repository**, not Everkeep. The format flag is explicit because the installed .NET SDK `10.0.101` creates `.sln` by default when the flag is omitted.
+These commands record the initial scaffolding decision. For an existing checkout, follow the [README setup](../../README.md) instead. The format flag is explicit because the selected SDK can create a legacy solution when the flag is omitted.
 
 ```powershell
 dotnet new sln -n SprintBoard --format slnx
