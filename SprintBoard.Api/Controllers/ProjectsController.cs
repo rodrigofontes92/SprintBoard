@@ -17,6 +17,9 @@ public sealed class ProjectsController(
     UserManager<AppUser> userManager) : ControllerBase
 {
     [HttpGet]
+    [EndpointSummary("List the current user's projects")]
+    [ProducesResponseType(typeof(IReadOnlyList<ProjectResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<IReadOnlyList<ProjectResponse>>> GetProjects(CancellationToken cancellationToken)
     {
         var ownerId = GetOwnerId();
@@ -32,6 +35,10 @@ public sealed class ProjectsController(
     }
 
     [HttpGet("{id:guid}")]
+    [EndpointSummary("Get an owned project")]
+    [ProducesResponseType(typeof(ProjectResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProjectResponse>> GetProject(Guid id, CancellationToken cancellationToken)
     {
         var ownerId = GetOwnerId();
@@ -52,6 +59,12 @@ public sealed class ProjectsController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EndpointSummary("Create a project")]
+    [EndpointDescription("Project names must be unique within the current user's workspace. Send an antiforgery token.")]
+    [ProducesResponseType(typeof(ProjectResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProjectResponse>> CreateProject(
         CreateProjectRequest request,
         CancellationToken cancellationToken)
@@ -94,6 +107,12 @@ public sealed class ProjectsController(
 
     [HttpPut("{id:guid}")]
     [ValidateAntiForgeryToken]
+    [EndpointSummary("Update an owned project")]
+    [ProducesResponseType(typeof(ProjectResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProjectResponse>> UpdateProject(
         Guid id,
         UpdateProjectRequest request,
@@ -141,6 +160,12 @@ public sealed class ProjectsController(
 
     [HttpDelete("{id:guid}")]
     [ValidateAntiForgeryToken]
+    [EndpointSummary("Delete an owned project")]
+    [EndpointDescription("Deleting a project also deletes its tasks.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteProject(Guid id, CancellationToken cancellationToken)
     {
         var ownerId = GetOwnerId();
