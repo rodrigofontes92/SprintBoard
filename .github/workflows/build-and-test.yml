@@ -24,6 +24,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
+      - name: Check public content
+        shell: pwsh
+        run: ./scripts/check-public-content.ps1
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -56,3 +60,10 @@ jobs:
 
       - name: Run API tests
         run: dotnet test --project tests/SprintBoard.Api.Tests/SprintBoard.Api.Tests.csproj --configuration Release --no-restore
+
+      - name: Publish release bundle
+        run: dotnet publish SprintBoard.Api/SprintBoard.Api.csproj --configuration Release --no-restore --output artifacts/publish
+
+      - name: Check release bundle
+        shell: pwsh
+        run: ./scripts/check-release-bundle.ps1 -Directory artifacts/publish
