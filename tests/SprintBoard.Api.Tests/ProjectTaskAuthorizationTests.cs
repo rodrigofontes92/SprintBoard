@@ -302,7 +302,7 @@ public sealed class ProjectTaskAuthorizationTests(SprintBoardApiFactory factory)
             new
             {
                 email = $"task-{Guid.NewGuid():N}@example.test",
-                password = "Strong-Password-123!"
+                password = TestCredentials.Password
             },
             cancellationToken);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

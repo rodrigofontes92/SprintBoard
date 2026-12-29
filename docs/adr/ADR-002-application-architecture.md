@@ -1,6 +1,6 @@
 # ADR-002: Application Architecture and First Vertical Slice
 
-- **Status:** Accepted for the DEV-16 foundation
+- **Status:** Accepted baseline, extended through the MVP
 - **Date:** 2026-10-23
 - **Related decision:** [ADR-001 — Initial SprintBoard Stack](ADR-001-initial-stack.md)
 
@@ -44,7 +44,7 @@ The solution uses xUnit v3 with the native Microsoft Testing Platform integratio
 - Same-origin cookies simplify browser authentication, while antiforgery validation protects state-changing requests.
 - Public hosting needs a persistent key store and a configured email workflow before production registration is suitable.
 - PostgreSQL is required for local execution; the app does not silently switch to a different provider.
-- Sharing, task management, Kanban, and integration tests remain later work items.
+- Task management, Kanban, API integration tests and CI were added after the initial foundation. Project sharing remains outside the MVP.
 
 ## Alternatives considered
 
