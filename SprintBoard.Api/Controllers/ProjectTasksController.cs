@@ -16,6 +16,10 @@ public sealed class ProjectTasksController(
     UserManager<AppUser> userManager) : ControllerBase
 {
     [HttpGet]
+    [EndpointSummary("List tasks in an owned project")]
+    [ProducesResponseType(typeof(IReadOnlyList<ProjectTaskResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<ProjectTaskResponse>>> GetTasks(
         Guid projectId,
         CancellationToken cancellationToken)
@@ -51,6 +55,10 @@ public sealed class ProjectTasksController(
     }
 
     [HttpGet("{taskId:guid}")]
+    [EndpointSummary("Get a task in an owned project")]
+    [ProducesResponseType(typeof(ProjectTaskResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProjectTaskResponse>> GetTask(
         Guid projectId,
         Guid taskId,
@@ -77,6 +85,12 @@ public sealed class ProjectTasksController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EndpointSummary("Create a task in an owned project")]
+    [EndpointDescription("New tasks start in Todo. Send an antiforgery token.")]
+    [ProducesResponseType(typeof(ProjectTaskResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProjectTaskResponse>> CreateTask(
         Guid projectId,
         CreateProjectTaskRequest request,
@@ -113,6 +127,12 @@ public sealed class ProjectTasksController(
 
     [HttpPut("{taskId:guid}")]
     [ValidateAntiForgeryToken]
+    [EndpointSummary("Update a task in an owned project")]
+    [EndpointDescription("Allowed transitions are Todo to InProgress, InProgress to Todo or Done, and Done to InProgress. Keeping the current status is allowed.")]
+    [ProducesResponseType(typeof(ProjectTaskResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProjectTaskResponse>> UpdateTask(
         Guid projectId,
         Guid taskId,
@@ -151,6 +171,11 @@ public sealed class ProjectTasksController(
 
     [HttpDelete("{taskId:guid}")]
     [ValidateAntiForgeryToken]
+    [EndpointSummary("Delete a task in an owned project")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteTask(
         Guid projectId,
         Guid taskId,

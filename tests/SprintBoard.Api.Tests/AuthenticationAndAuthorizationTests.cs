@@ -326,6 +326,38 @@ public sealed class AuthenticationAndAuthorizationTests(SprintBoardApiFactory fa
         Assert.Equal(HttpStatusCode.OK, projectsResponse.StatusCode);
         using var projectsJson = JsonDocument.Parse(await projectsResponse.Content.ReadAsStringAsync(cancellationToken));
         Assert.Equal(2, projectsJson.RootElement.GetArrayLength());
+
+        var demoProject = projectsJson.RootElement.EnumerateArray()
+            .Single(project => project.GetProperty("name").GetString() == "SprintBoard demo");
+        var projectId = demoProject.GetProperty("id").GetGuid();
+        using var tasksResponse = await client.GetAsync($"/api/projects/{projectId}/tasks", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, tasksResponse.StatusCode);
+        using var tasksJson = JsonDocument.Parse(await tasksResponse.Content.ReadAsStringAsync(cancellationToken));
+        var statuses = tasksJson.RootElement.EnumerateArray()
+            .Select(task => task.GetProperty("status").GetString()).OrderBy(status => status).ToArray();
+        Assert.Equal(new[] { "done", "inProgress", "todo" }, statuses);
+    }
+
+    [Fact]
+    public async Task OpenApiDocumentsTaskOperationsAndAccessErrors()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateApiClient();
+        using var response = await client.GetAsync("/openapi/v1.json", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        var operation = document.RootElement.GetProperty("paths")
+            .GetProperty("/api/projects/{projectId}/tasks").GetProperty("post");
+        Assert.Equal("Create a task in an owned project", operation.GetProperty("summary").GetString());
+        var responses = operation.GetProperty("responses");
+        Assert.True(responses.TryGetProperty("201", out _));
+        Assert.True(responses.TryGetProperty("401", out _));
+        Assert.True(responses.TryGetProperty("404", out _));
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.Contains(schemas.EnumerateObject(), schema =>
+            schema.Value.TryGetProperty("enum", out var values) &&
+            values.ValueKind == JsonValueKind.Array &&
+            values.EnumerateArray().Any(value => value.ValueKind == JsonValueKind.String && value.GetString() == "inProgress"));
     }
 
     private static async Task<string> GetAntiforgeryToken(HttpClient client, CancellationToken cancellationToken)
