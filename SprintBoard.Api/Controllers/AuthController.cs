@@ -16,6 +16,9 @@ public sealed class AuthController(
 {
     [AllowAnonymous]
     [HttpGet("antiforgery")]
+    [EndpointSummary("Issue an antiforgery request token")]
+    [EndpointDescription("Keep the response cookie and send requestToken as X-CSRF-TOKEN on writes. Refresh the token after signing in or out.")]
+    [ProducesResponseType(typeof(AntiforgeryTokenResponse), StatusCodes.Status200OK)]
     public IActionResult GetAntiforgeryToken()
     {
         var tokens = antiforgery.GetAndStoreTokens(HttpContext);
@@ -25,6 +28,9 @@ public sealed class AuthController(
     [AllowAnonymous]
     [HttpPost("register")]
     [ValidateAntiForgeryToken]
+    [EndpointSummary("Register and sign in a user")]
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
         var email = request.Email.Trim();
@@ -48,6 +54,10 @@ public sealed class AuthController(
     [AllowAnonymous]
     [HttpPost("login")]
     [ValidateAntiForgeryToken]
+    [EndpointSummary("Sign in with email and password")]
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login(LoginRequest request)
     {
         var result = await signInManager.PasswordSignInAsync(
@@ -73,6 +83,10 @@ public sealed class AuthController(
     [Authorize]
     [HttpPost("logout")]
     [ValidateAntiForgeryToken]
+    [EndpointSummary("Sign out the current user")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Logout()
     {
         await signInManager.SignOutAsync();
@@ -81,6 +95,9 @@ public sealed class AuthController(
 
     [Authorize]
     [HttpGet("me")]
+    [EndpointSummary("Get the current user")]
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetCurrentUser()
     {
         var user = await userManager.GetUserAsync(User);
